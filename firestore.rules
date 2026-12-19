@@ -1,0 +1,580 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Primitive helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified() && request.auth.token.email == 'pawarna.01@gmail.com';
+    }
+
+    function isStaffDoc() {
+      return isVerified()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || isStaffDoc();
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidPhone(val) {
+      return val is string && val.size() >= 7 && val.size() <= 25 && val.matches('^[0-9+()\\- ]{7,25}$');
+    }
+
+    function isValidDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidUpi(val) {
+      return val is string && val.size() <= 100 && val.matches('^(|[a-zA-Z0-9.\\-_]{2,64}@[a-zA-Z]{2,32})$');
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidStoreInfo(data) {
+      return data.keys().hasAll([
+        'name', 'rating', 'reviewCount', 'address', 'hoursLabel',
+        'phone', 'email', 'directionsUrl', 'isOpenNow',
+        'heroTagline', 'heroSubtitle', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'rating', 'reviewCount', 'address', 'hoursLabel',
+        'phone', 'email', 'directionsUrl', 'isOpenNow',
+        'heroTagline', 'heroSubtitle', 'upiId', 'gstin',
+        'weekdayHours', 'sundayHours', 'updatedAt'
+      ])
+      && isValidString(data.name, 2, 100)
+      && data.rating is number && data.rating >= 0 && data.rating <= 5
+      && data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 100000
+      && isValidString(data.address, 10, 250)
+      && isValidString(data.hoursLabel, 3, 120)
+      && isValidString(data.phone, 0, 30)
+      && isValidString(data.email, 0, 120)
+      && isValidString(data.directionsUrl, 0, 300)
+      && data.isOpenNow is bool
+      && isValidString(data.heroTagline, 0, 180)
+      && isValidString(data.heroSubtitle, 0, 400)
+      && (!('upiId' in data) || isValidUpi(data.upiId))
+      && (!('gstin' in data) || isValidString(data.gstin, 0, 20))
+      && (!('weekdayHours' in data) || isValidString(data.weekdayHours, 0, 80))
+      && (!('sundayHours' in data) || isValidString(data.sundayHours, 0, 80))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogItem(data) {
+      return data.keys().hasAll([
+        'name', 'brand', 'category', 'frameMaterial', 'priceInr',
+        'stock', 'imageUrl', 'description', 'featured', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'brand', 'category', 'frameMaterial', 'priceInr',
+        'stock', 'imageUrl', 'description', 'featured', 'createdAt', 'updatedAt'
+      ])
+      && isValidString(data.name, 2, 100)
+      && isValidString(data.brand, 1, 60)
+      && data.category in ['eyeglasses', 'sunglasses', 'contact-lenses', 'reading']
+      && isValidString(data.frameMaterial, 0, 60)
+      && data.priceInr is number && data.priceInr >= 0 && data.priceInr <= 500000
+      && data.stock is number && data.stock >= 0 && data.stock <= 10000
+      && isValidString(data.imageUrl, 0, 500)
+      && isValidString(data.description, 0, 500)
+      && data.featured is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOpticalService(data) {
+      return data.keys().hasAll([
+        'title', 'category', 'durationMins', 'feeInr',
+        'summary', 'displayOrder', 'active', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'category', 'durationMins', 'feeInr',
+        'summary', 'displayOrder', 'active', 'updatedAt'
+      ])
+      && isValidString(data.title, 2, 100)
+      && data.category in ['prescriptions', 'fitting', 'repair', 'medical']
+      && data.durationMins is number && data.durationMins >= 5 && data.durationMins <= 240
+      && data.feeInr is number && data.feeInr >= 0 && data.feeInr <= 100000
+      && isValidString(data.summary, 0, 500)
+      && data.displayOrder is number && data.displayOrder >= 0 && data.displayOrder <= 100
+      && data.active is bool
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+        'authorUid', 'authorName', 'rating', 'serviceUsed',
+        'comment', 'approved', 'adminReply', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'authorUid', 'authorName', 'rating', 'serviceUsed',
+        'comment', 'approved', 'adminReply', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.authorUid)
+      && isValidString(data.authorName, 2, 80)
+      && data.rating is number && data.rating >= 1 && data.rating <= 5
+      && isValidString(data.serviceUsed, 0, 80)
+      && isValidString(data.comment, 5, 800)
+      && data.approved is bool
+      && isValidString(data.adminReply, 0, 500)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+        'customerUid', 'customerName', 'phone', 'email', 'serviceId',
+        'serviceTitle', 'preferredDate', 'preferredSlot', 'notes',
+        'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'customerUid', 'customerName', 'phone', 'email', 'serviceId',
+        'serviceTitle', 'preferredDate', 'preferredSlot', 'notes',
+        'status', 'feeInr', 'paymentMethod', 'paymentStatus', 'paymentRef',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.customerUid)
+      && isValidString(data.customerName, 2, 100)
+      && isValidPhone(data.phone)
+      && isValidString(data.email, 0, 120)
+      && isValidId(data.serviceId)
+      && isValidString(data.serviceTitle, 2, 100)
+      && isValidDate(data.preferredDate)
+      && isValidString(data.preferredSlot, 2, 30)
+      && isValidString(data.notes, 0, 600)
+      && data.status in ['pending', 'confirmed', 'completed', 'cancelled']
+      && (!('feeInr' in data) || (data.feeInr is number && data.feeInr >= 0 && data.feeInr <= 100000))
+      && (!('paymentMethod' in data) || data.paymentMethod in ['upi', 'pay_at_store'])
+      && (!('paymentStatus' in data) || data.paymentStatus in ['unpaid', 'verification_pending', 'paid', 'refunded'])
+      && (!('paymentRef' in data) || isValidString(data.paymentRef, 0, 60))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'customerUid', 'customerName', 'phone', 'itemsSummary',
+        'totalInr', 'itemCount', 'status', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'customerUid', 'customerName', 'phone', 'itemsSummary',
+        'totalInr', 'itemCount', 'status', 'notes',
+        'subtotalInr', 'gstInr', 'lensPackage',
+        'paymentMethod', 'paymentStatus', 'paymentRef', 'invoiceNumber',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.customerUid)
+      && isValidString(data.customerName, 2, 100)
+      && isValidPhone(data.phone)
+      && isValidString(data.itemsSummary, 2, 600)
+      && data.totalInr is number && data.totalInr >= 0 && data.totalInr <= 5000000
+      && data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 50
+      && data.status in ['reserved', 'ready', 'completed', 'cancelled']
+      && isValidString(data.notes, 0, 400)
+      && (!('subtotalInr' in data) || (data.subtotalInr is number && data.subtotalInr >= 0 && data.subtotalInr <= 5000000))
+      && (!('gstInr' in data) || (data.gstInr is number && data.gstInr >= 0 && data.gstInr <= 1000000))
+      && (!('lensPackage' in data) || isValidString(data.lensPackage, 0, 80))
+      && (!('paymentMethod' in data) || data.paymentMethod in ['upi', 'pay_at_store'])
+      && (!('paymentStatus' in data) || data.paymentStatus in ['unpaid', 'verification_pending', 'paid', 'refunded'])
+      && (!('paymentRef' in data) || isValidString(data.paymentRef, 0, 60))
+      && (!('invoiceNumber' in data) || isValidString(data.invoiceNumber, 0, 40))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.keys().hasAll([
+        'referenceType', 'referenceId', 'customerUid', 'customerName',
+        'phone', 'amountInr', 'method', 'utrRef', 'status',
+        'invoiceNumber', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'referenceType', 'referenceId', 'customerUid', 'customerName',
+        'phone', 'amountInr', 'method', 'utrRef', 'status',
+        'invoiceNumber', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.referenceType in ['order', 'appointment', 'walk_in']
+      && isValidString(data.referenceId, 0, 128)
+      && isValidId(data.customerUid)
+      && isValidString(data.customerName, 2, 100)
+      && isValidPhone(data.phone)
+      && data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 5000000
+      && data.method in ['upi', 'cash', 'card', 'netbanking']
+      && isValidString(data.utrRef, 0, 60)
+      && data.status in ['pending', 'verified', 'failed', 'refunded']
+      && isValidString(data.invoiceNumber, 0, 40)
+      && isValidString(data.notes, 0, 400)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+        'customerUid', 'name', 'phone', 'email', 'topic',
+        'message', 'status', 'adminNote', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'customerUid', 'name', 'phone', 'email', 'topic',
+        'message', 'status', 'adminNote', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.customerUid)
+      && isValidString(data.name, 2, 100)
+      && isValidPhone(data.phone)
+      && isValidString(data.email, 0, 120)
+      && data.topic in ['eye-exam', 'eyewear', 'contact-lenses', 'repair', 'billing', 'general']
+      && isValidString(data.message, 5, 1000)
+      && data.status in ['new', 'contacted', 'resolved']
+      && isValidString(data.adminNote, 0, 500)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPrescription(data) {
+      return data.keys().hasAll([
+        'patientName', 'phone', 'odSphere', 'odCylinder', 'odAxis',
+        'osSphere', 'osCylinder', 'osAxis', 'pdMm', 'lensType',
+        'notes', 'examDate', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'patientName', 'phone', 'odSphere', 'odCylinder', 'odAxis',
+        'osSphere', 'osCylinder', 'osAxis', 'pdMm', 'lensType',
+        'notes', 'examDate', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && isValidString(data.patientName, 2, 100)
+      && isValidPhone(data.phone)
+      && isValidString(data.odSphere, 0, 16)
+      && isValidString(data.odCylinder, 0, 16)
+      && isValidString(data.odAxis, 0, 16)
+      && isValidString(data.osSphere, 0, 16)
+      && isValidString(data.osCylinder, 0, 16)
+      && isValidString(data.osAxis, 0, 16)
+      && isValidString(data.pdMm, 0, 16)
+      && isValidString(data.lensType, 0, 80)
+      && isValidString(data.notes, 0, 500)
+      && isValidDate(data.examDate)
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'addedAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'addedAt'])
+        && isValidString(data.email, 5, 120)
+        && isValidString(data.name, 2, 100)
+        && data.role in ['super_admin', 'staff']
+        && data.addedAt is timestamp;
+    }
+
+    // ---- Store Info (public read, admin write) ----
+    match /storeInfo/{infoId} {
+      allow get: if isValidId(infoId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(infoId)
+        && isValidStoreInfo(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(infoId)
+        && isValidStoreInfo(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'rating', 'reviewCount', 'address', 'hoursLabel',
+          'phone', 'email', 'directionsUrl', 'isOpenNow',
+          'heroTagline', 'heroSubtitle', 'upiId', 'gstin',
+          'weekdayHours', 'sundayHours', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(infoId);
+    }
+
+    // ---- Catalog (public read, admin write) ----
+    match /catalog/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidCatalogItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidCatalogItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'brand', 'category', 'frameMaterial', 'priceInr',
+          'stock', 'imageUrl', 'description', 'featured', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // ---- Optical Services (public read, admin write) ----
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(serviceId)
+        && isValidOpticalService(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(serviceId)
+        && isValidOpticalService(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'durationMins', 'feeInr',
+          'summary', 'displayOrder', 'active', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // ---- Customer Reviews (approved public, verified user creates pending, admin moderates) ----
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        existing().approved == true
+        || (isSignedIn() && existing().authorUid == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if existing().approved == true
+        || (isSignedIn() && existing().authorUid == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerified()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().approved == false && incoming().adminReply == '')
+          || isAdmin()
+        );
+      allow update: if isValidReview(incoming())
+        && isValidId(reviewId)
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'approved', 'adminReply', 'updatedAt', 'comment', 'rating', 'authorName', 'serviceUsed'
+          ]))
+          || (
+            isVerified()
+            && existing().authorUid == request.auth.uid
+            && incoming().approved == false
+            && incoming().adminReply == existing().adminReply
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'rating', 'comment', 'serviceUsed', 'approved', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(reviewId) && (
+        isAdmin()
+        || (isVerified() && existing().authorUid == request.auth.uid)
+      );
+    }
+
+    // ---- Appointments (PII strictly owner or admin; customer cannot self-mark paid) ----
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().status == 'pending'
+        && (!('paymentStatus' in incoming()) || incoming().paymentStatus in ['unpaid', 'verification_pending'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidAppointment(incoming())
+        && isValidId(appointmentId)
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'preferredDate', 'preferredSlot', 'notes', 'paymentStatus', 'paymentRef', 'updatedAt'
+          ]))
+          || (
+            isVerified()
+            && existing().customerUid == request.auth.uid
+            && existing().status in ['pending', 'confirmed']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+
+    // ---- Orders & Reservations (PII strictly owner or admin; customer cannot self-mark paid) ----
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().status == 'reserved'
+        && (!('paymentStatus' in incoming()) || incoming().paymentStatus in ['unpaid', 'verification_pending'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidOrder(incoming())
+        && isValidId(orderId)
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'notes', 'paymentStatus', 'paymentRef', 'updatedAt'
+          ]))
+          || (
+            isVerified()
+            && existing().customerUid == request.auth.uid
+            && existing().status in ['reserved', 'ready']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          || (
+            isVerified()
+            && existing().customerUid == request.auth.uid
+            && (!('paymentStatus' in existing()) || existing().paymentStatus in ['unpaid', 'verification_pending'])
+            && incoming().paymentMethod == 'upi'
+            && incoming().paymentStatus == 'verification_pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentMethod', 'paymentStatus', 'paymentRef', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // ---- Payments Ledger (PII strictly owner or admin; only admin verifies or refunds) ----
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(paymentId)
+        && isValidPaymentRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().customerUid == request.auth.uid && incoming().status == 'pending' && incoming().method == 'upi')
+          || isAdmin()
+        );
+      allow update: if isAdmin()
+        && isValidId(paymentId)
+        && isValidPaymentRecord(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'utrRef', 'notes', 'method', 'amountInr', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // ---- Customer Inquiries (owner reads own, admin manages all) ----
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().status == 'new'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // ---- Prescriptions (Admin only, medical PII) ----
+    match /prescriptions/{prescriptionId} {
+      allow get: if isAdmin() && isValidId(prescriptionId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(prescriptionId)
+        && isValidPrescription(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(prescriptionId)
+        && isValidPrescription(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'patientName', 'phone', 'odSphere', 'odCylinder', 'odAxis',
+          'osSphere', 'osCylinder', 'osAxis', 'pdMm', 'lensType',
+          'notes', 'examDate', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(prescriptionId);
+    }
+
+    // ---- Admin Role Registry ----
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (
+        isPrimaryAdmin()
+        || (isVerified() && adminId == request.auth.uid)
+      );
+      allow list: if isPrimaryAdmin();
+      allow create: if isPrimaryAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().addedAt == request.time;
+      allow update: if isPrimaryAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().addedAt == existing().addedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'email']);
+      allow delete: if isPrimaryAdmin() && isValidId(adminId);
+    }
+  }
+}

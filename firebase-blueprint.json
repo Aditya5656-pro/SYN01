@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "StoreInfo": {
+      "title": "Store Info",
+      "description": "Public business details, billing config, and operating status for Sunayana Optics.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "address": { "type": "string", "minLength": 10, "maxLength": 250 },
+        "hoursLabel": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 120 },
+        "directionsUrl": { "type": "string", "maxLength": 300 },
+        "isOpenNow": { "type": "boolean" },
+        "heroTagline": { "type": "string", "maxLength": 180 },
+        "heroSubtitle": { "type": "string", "maxLength": 400 },
+        "upiId": { "type": "string", "maxLength": 100, "pattern": "^(|[a-zA-Z0-9.\\-_]{2,64}@[a-zA-Z]{2,32})$" },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "weekdayHours": { "type": "string", "maxLength": 80 },
+        "sundayHours": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "rating", "reviewCount", "address", "hoursLabel", "phone", "email", "directionsUrl", "isOpenNow", "heroTagline", "heroSubtitle", "updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "Catalog Item",
+      "description": "Eyewear frames, sunglasses, and contact lens offerings displayed on the storefront.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["eyeglasses", "sunglasses", "contact-lenses", "reading"] },
+        "frameMaterial": { "type": "string", "maxLength": 60 },
+        "priceInr": { "type": "number" },
+        "stock": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "brand", "category", "frameMaterial", "priceInr", "stock", "imageUrl", "description", "featured", "createdAt", "updatedAt"]
+    },
+    "OpticalService": {
+      "title": "Optical Service",
+      "description": "Clinical and optician services provided in-store.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["prescriptions", "fitting", "repair", "medical"] },
+        "durationMins": { "type": "number" },
+        "feeInr": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 500 },
+        "displayOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "durationMins", "feeInr", "summary", "displayOrder", "active", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer review for Sunayana Optics with admin moderation.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "serviceUsed": { "type": "string", "maxLength": 80 },
+        "comment": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "approved": { "type": "boolean" },
+        "adminReply": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "rating", "serviceUsed", "comment", "approved", "adminReply", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Customer eye exam or optical fitting appointment with payment tracking (PII restricted).",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25, "pattern": "^[0-9+()\\- ]{7,25}$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "serviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "preferredDate": { "type": "string", "maxLength": 20, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "preferredSlot": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled"] },
+        "feeInr": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["upi", "pay_at_store"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "verification_pending", "paid", "refunded"] },
+        "paymentRef": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerUid", "customerName", "phone", "email", "serviceId", "serviceTitle", "preferredDate", "preferredSlot", "notes", "status", "createdAt", "updatedAt"]
+    },
+    "OrderReservation": {
+      "title": "Order Reservation",
+      "description": "Eyewear order or in-store reservation with lens upgrade, GST billing, and payment status.",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25, "pattern": "^[0-9+()\\- ]{7,25}$" },
+        "itemsSummary": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "totalInr": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["reserved", "ready", "completed", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "subtotalInr": { "type": "number" },
+        "gstInr": { "type": "number" },
+        "lensPackage": { "type": "string", "maxLength": 80 },
+        "paymentMethod": { "type": "string", "enum": ["upi", "pay_at_store"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "verification_pending", "paid", "refunded"] },
+        "paymentRef": { "type": "string", "maxLength": 60 },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerUid", "customerName", "phone", "itemsSummary", "totalInr", "itemCount", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "Payment Record",
+      "description": "Financial transaction ledger record for UPI, cash, card, or netbanking payments.",
+      "type": "object",
+      "properties": {
+        "referenceType": { "type": "string", "enum": ["order", "appointment", "walk_in"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25, "pattern": "^[0-9+()\\- ]{7,25}$" },
+        "amountInr": { "type": "number" },
+        "method": { "type": "string", "enum": ["upi", "cash", "card", "netbanking"] },
+        "utrRef": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "verified", "failed", "refunded"] },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceType", "referenceId", "customerUid", "customerName", "phone", "amountInr", "method", "utrRef", "status", "invoiceNumber", "notes", "createdAt", "updatedAt"]
+    },
+    "Inquiry": {
+      "title": "Customer Inquiry",
+      "description": "Customer callback or product question submitted through the Contact form.",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25, "pattern": "^[0-9+()\\- ]{7,25}$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "topic": { "type": "string", "enum": ["eye-exam", "eyewear", "contact-lenses", "repair", "billing", "general"] },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["new", "contacted", "resolved"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerUid", "name", "phone", "email", "topic", "message", "status", "adminNote", "createdAt", "updatedAt"]
+    },
+    "PrescriptionRecord": {
+      "title": "Prescription Record",
+      "description": "Optical prescription chart managed strictly by clinic admins.",
+      "type": "object",
+      "properties": {
+        "patientName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25, "pattern": "^[0-9+()\\- ]{7,25}$" },
+        "odSphere": { "type": "string", "maxLength": 16 },
+        "odCylinder": { "type": "string", "maxLength": 16 },
+        "odAxis": { "type": "string", "maxLength": 16 },
+        "osSphere": { "type": "string", "maxLength": 16 },
+        "osCylinder": { "type": "string", "maxLength": 16 },
+        "osAxis": { "type": "string", "maxLength": 16 },
+        "pdMm": { "type": "string", "maxLength": 16 },
+        "lensType": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "examDate": { "type": "string", "maxLength": 20, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientName", "phone", "odSphere", "odCylinder", "odAxis", "osSphere", "osCylinder", "osAxis", "pdMm", "lensType", "notes", "examDate", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Role-based access record granting staff or super admin rights.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["super_admin", "staff"] },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/storeInfo/{infoId}": {
+      "schema": { "$ref": "#/entities/StoreInfo" },
+      "description": "Public storefront configuration including UPI ID, GSTIN, and hours."
+    },
+    "/catalog/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Public eyewear catalog items managed by admins."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/OpticalService" },
+      "description": "Public optical services managed by admins."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer reviews; public lists approved only, admins moderate all."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "PII-protected eye exam and fitting bookings with payment state."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderReservation" },
+      "description": "PII-protected eyewear orders/reservations with GST invoice and payment tracking."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "PII-protected payment transaction ledger (owner reads own, admin verifies/manages all)."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Customer contact and callback inquiries (owner reads own, admin manages all)."
+    },
+    "/prescriptions/{prescriptionId}": {
+      "schema": { "$ref": "#/entities/PrescriptionRecord" },
+      "description": "Admin-only patient optical prescription records."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "RBAC admin registry keyed by UID."
+    }
+  }
+}

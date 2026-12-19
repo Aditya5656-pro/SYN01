@@ -1,0 +1,6 @@
+{
+  "name": "Sunayana Optics",
+  "description": "Optician in Somwar Peth, Pune offering contact lens and eyewear prescriptions, glasses fitting, repairs, medical eye care, online appointment booking, and full admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
